@@ -29,6 +29,7 @@ object Keep {
     @Volatile private var lastBeat = 0L
     @Volatile private var armed = false
     @Volatile private var netted = false
+    @Volatile private var lastAct = 0L
     @Volatile var revives = 0
         private set
 
@@ -48,13 +49,16 @@ object Keep {
         if (!Cfg.ready(c) || !Cfg.want(c)) return
         revives++
         val ok = Ghost.up(c)
-        if (!ok) runCatching {
-            c.startActivity(Intent(c, Main::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (!ok && System.currentTimeMillis() - lastAct > 120_000L) {
+            lastAct = System.currentTimeMillis()
+            runCatching {
+                c.startActivity(Intent(c, Main::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
         }
         runCatching { Bot.start(c) }
-        runCatching { arm(c) }
-        runCatching { job(c) }
+        runCatching { Keep.arm(c) }
+        runCatching { Keep.job(c) }
     }
 
     private fun guard(c: Context) {
