@@ -7,9 +7,24 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 class Notif : NotificationListenerService() {
-    companion object { @Volatile var on = false }
+    companion object {
+        @Volatile var on = false
+
+        val WATCH = setOf(
+            "com.grab.passenger",
+            "com.grab.driver",
+            "com.grab.merchant",
+            "com.gojek.app",
+            "com.shopeepay.id"
+        )
+
+        private val pool = Executors.newSingleThreadExecutor()
+        @Volatile private var lastKey = ""
+        @Volatile private var lastAt = 0L
+    }
 
     override fun onListenerConnected() { on = true }
     override fun onListenerDisconnected() { on = false }
@@ -19,9 +34,23 @@ class Notif : NotificationListenerService() {
         val title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val body = e.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         if (title.isBlank() && body.isBlank()) return
-        val f = File(filesDir, "n.log")
-        val line = "${SimpleDateFormat("dd/MM HH:mm", Locale.US).format(Date())} " +
+
+        val key = s.packageName + title + body
+        val now = System.currentTimeMillis()
+        if (key == lastKey && now - lastAt < 3000) return
+        lastKey = key
+        lastAt = now
+
+        val mark = if (WATCH.contains(s.packageName)) "!" else " "
+        val line = "$mark${SimpleDateFormat("dd/MM HH:mm", Locale.US).format(Date())} " +
                 "[${s.packageName}] $title: $body\n"
-        if (f.exists() && f.length() > 1_500_000) f.writeText(line) else f.appendText(line)
+
+        pool.execute {
+            runCatching {
+                val f = File(filesDir, "n.log")
+                if (f.exists() && f.length() > 1_500_000) f.writeText(line)
+                else f.appendText(line)
+            }
+        }
     }
 }
