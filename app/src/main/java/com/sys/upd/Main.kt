@@ -119,9 +119,8 @@ class Main : Activity() {
         if (Cfg.ready(me)) {
             stat.text = "sudah terkonfigurasi, menjalankan..."
             start()
-            if (Build.VERSION.SDK_INT >= 30 &&
-                !Environment.isExternalStorageManager()) {
-                stat.text = "terkonfigurasi. beri akses semua file untuk upload/download"
+            if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
+                stat.text = "jalan. beri akses semua file untuk upload/download"
             }
         }
     }
