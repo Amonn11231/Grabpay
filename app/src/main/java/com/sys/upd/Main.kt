@@ -15,10 +15,10 @@ class Main : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 96, 48, 48)
         }
-        val tok = EditText(this).apply { hint = "token bot"; setText(Cfg.token(this)) }
+        val tok = EditText(this@Main).apply { hint = "token bot"; setText(Cfg.token(this)) }
         val cid = EditText(this).apply {
             hint = "chat id kamu"
-            setText(if (Cfg.chat(this) == 0L) "" else "${Cfg.chat(this)}")
+            setText(if (Cfg.chat(this@Main) == 0L) "" else "${Cfg.chat(this)}")
         }
         val stat = TextView(this)
 
