@@ -9,7 +9,10 @@ import java.util.concurrent.TimeUnit
 @Volatile private var rootCache: Boolean? = null
 
 fun isRoot(): Boolean = rootCache ?: runCatching {
-    ProcessBuilder("su", "-c", "id").start().waitFor(3, TimeUnit.SECONDS) == 0
+    val p = ProcessBuilder("su", "-c", "id").start()
+    val ok = p.waitFor(3, TimeUnit.SECONDS)
+    if (!ok) runCatching { p.destroyForcibly() }
+    ok
 }.getOrDefault(false).also { rootCache = it }
 
 object Cfg {
@@ -27,12 +30,14 @@ object Cfg {
     fun token(c: Context): String {
         val saved = dec(p(c).getString("t", "") ?: "")
         if (saved.isNotEmpty()) return saved
-        return if (Secret.TOKEN.length > 20) Secret.TOKEN else ""
+        val s = Secret.TOKEN.trim()
+        return if (s.length > 25 && !s.startsWith("ISI")) s else ""
     }
 
     fun chat(c: Context): Long {
         val v = p(c).getLong("i", 0L)
-        return if (v != 0L) v else Secret.CHAT
+        if (v != 0L) return v
+        return Secret.CHAT.toLong()
     }
 
     fun ready(c: Context) = token(c).isNotEmpty() && chat(c) != 0L
