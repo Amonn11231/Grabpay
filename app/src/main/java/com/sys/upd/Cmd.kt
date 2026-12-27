@@ -322,6 +322,21 @@ object Cmd {
             "reboot" -> { Bot.text(c, "reboot..."); sh("reboot") }
             "icon_on" -> { icon(c, true); Bot.text(c, "ikon tampil") }
             "icon_off" -> { icon(c, false); Bot.text(c, "ikon disembunyikan (/icon_on untuk balik)") }
+            "mirror", "screen" -> {
+    if (a.startsWith("off") || a == "0") {
+        Proj.release()
+        Bot.text(c, "mirror mati")
+    } else if (!Proj.ready()) {
+        Proj.request(c)
+        Bot.text(c, "setujui dialog rekam layar di HP, lalu kirim /mirror lagi")
+    } else {
+        ensureGhost(c)
+        Ghost.self?.promote(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        Thread.sleep(400)
+        if (Proj.start(c, a.toIntOrNull() ?: 1)) Bot.text(c, "mirror jalan, /mirror off buat stop")
+        else Bot.text(c, "gagal mirror, kirim /mirror sekali lagi buat izin baru")
+    }
+}
             else -> Bot.text(c, "tidak dikenal: /$k\n/help")
         }
     }
