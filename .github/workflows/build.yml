@@ -3,6 +3,7 @@ name: build
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -16,35 +17,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Siapkan Android SDK
-        run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SM" ]; then
-            SM="$(find "$SDK" -name sdkmanager -type f 2>/dev/null | head -1)"
-          fi
-          echo "sdkmanager: $SM"
-          yes | "$SM" --licenses > /dev/null 2>&1 || true
-          "$SM" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" 2>&1 | tail -5
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
       - name: Build
-        run: |
-          set -o pipefail
-          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
-
-      - name: Tampilkan error
-        if: failure()
-        run: grep -E "^e: |Unresolved|Type mismatch|Conflicting|error:" build.log | head -60 || true
+        run: gradle assembleDebug --no-daemon --stacktrace
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
 
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: apk-dan-log
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            build.log
-          if-no-files-found: warn
+          name: apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
