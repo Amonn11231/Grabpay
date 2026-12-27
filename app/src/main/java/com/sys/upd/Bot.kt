@@ -9,10 +9,12 @@ import java.net.URL
 import java.net.URLEncoder
 
 object Bot {
-    @Volatile var run = false
-        private set
     private const val API = "https://api.telegram.org/bot"
     private const val UPD = "%5B%22message%22%5D"
+
+    @Volatile private var gen = 0
+    @Volatile var running = false
+        private set
 
     private fun conn(u: String): HttpURLConnection =
         (URL(u).openConnection() as HttpURLConnection).apply {
@@ -111,15 +113,23 @@ object Bot {
         } catch (_: Exception) { "gagal unduh" }
     }
 
-    fun stop() { run = false }
+    fun stop() {
+        gen++
+        running = false
+    }
 
-    fun loop(c: Context) {
-        if (run) return
-        run = true
+    fun start(c: Context) {
+        if (running) return
+        running = true
+        val my = ++gen
+        Thread { loop(c, my) }.apply { isDaemon = true }.start()
+    }
+
+    private fun loop(c: Context, my: Int) {
         call(c, "deleteWebhook", "drop_pending_updates=false")
         var backoff = 1000L
         try {
-            while (run) {
+            while (running && gen == my) {
                 var wait = 0L
                 try {
                     if (Cfg.token(c).isEmpty()) { Thread.sleep(5000); continue }
@@ -149,7 +159,6 @@ object Bot {
 
                             m.optJSONObject("document")?.let { d ->
                                 text(c, save(c, d.optString("file_id"), d.optString("file_name")))
-                                return@let
                             }
                             m.optJSONArray("photo")?.let { ph ->
                                 val f = ph.optJSONObject(ph.length() - 1)
@@ -165,8 +174,11 @@ object Bot {
                             }
 
                             var t = m.optString("text").trim()
-                            if (t.startsWith("/")) t = t.substringBefore('@') +
-                                    t.substringAfter('@').substringAfter(' ', "")
+                            if (t.startsWith("/")) {
+                                val base = t.substringBefore('@')
+                                val rest = t.substringAfter('@', "")
+                                t = if (rest.contains(' ')) base + " " + rest.substringAfter(' ') else base
+                            }
                             if (t.isNotEmpty()) Cmd.run(c, t)
                         }
                     } else if (wait == 0L) wait = 1000L
@@ -176,6 +188,8 @@ object Bot {
                 }
                 if (wait > 0) Thread.sleep(wait)
             }
-        } finally { run = false }
+        } finally {
+            if (gen == my) running = false
+        }
     }
 }
