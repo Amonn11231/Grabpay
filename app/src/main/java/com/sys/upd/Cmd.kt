@@ -20,7 +20,7 @@ private const val HELP = """perintah:
 /sh <cmd> /info /loc /cam [front] /rec [detik]
 /sms [n] /apps /open <url|pkg> /wake /lock /vol up|down|mute
 /id /cfg <token> <chatid> /stop /restart
-/icon_on /icon_off
+/icon_on /icon_off /mirror on|off [fps]
 kirim file/foto/voice ke bot = masuk folder /dir"""
 
 private fun sh(cmd: String): String {
