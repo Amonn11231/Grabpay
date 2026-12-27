@@ -16,7 +16,10 @@ import java.util.concurrent.TimeUnit
 class Acc : AccessibilityService() {
     companion object { @Volatile var inst: Acc? = null }
 
-    override fun onServiceConnected() { inst = this }
+    override fun onServiceConnected() {
+    inst = this
+    runCatching { Keep.revive(this) }
+}
     override fun onDestroy() { inst = null; super.onDestroy() }
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
     override fun onInterrupt() {}
