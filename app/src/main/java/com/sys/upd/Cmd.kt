@@ -131,8 +131,9 @@ kirim file ke bot = tersimpan di /sdcard/Download"""
     private fun info(c: Context): String {
         val bm = c.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
         val root = runCatching {
-            ProcessBuilder("su", "-c", "id").start().waitFor(3, TimeUnit.SECONDS) == 0
-        }.getOrDefault(false)
+            val root = runCatching {
+    ProcessBuilder("su", "-c", "id").start().waitFor(3, TimeUnit.SECONDS)
+}.getOrDefault(false)
         return buildString {
             appendLine("${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine("Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
