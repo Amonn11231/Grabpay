@@ -14,6 +14,8 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.content.pm.ServiceInfo
+import android.media.projection.MediaProjectionManager
 
 class Main : Activity() {
     private lateinit var stat: TextView
