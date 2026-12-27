@@ -82,6 +82,52 @@ object Bot {
         } catch (_: Exception) { false }
     }
 
+    fun photoId(c: Context, jpg: ByteArray): Int? {
+    val b = "----b${System.nanoTime()}"
+    return try {
+        val k = conn("$API${Cfg.token(c)}/sendPhoto")
+        k.requestMethod = "POST"; k.doOutput = true
+        k.setRequestProperty("Content-Type", "multipart/form-data; boundary=$b")
+        k.setChunkedStreamingMode(64 * 1024)
+        k.outputStream.use { o ->
+            o.write(("--$b\r\nContent-Disposition: form-data; name=\"chat_id\"\r\n\r\n" +
+                Cfg.chat(c) + "\r\n").toByteArray())
+            o.write(("--$b\r\nContent-Disposition: form-data; name=\"disable_notification\"\r\n\r\ntrue\r\n").toByteArray())
+            o.write(("--$b\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"m.jpg\"\r\n" +
+                "Content-Type: image/jpeg\r\n\r\n").toByteArray())
+            o.write(jpg)
+            o.write("\r\n--$b--\r\n".toByteArray())
+        }
+        runCatching { JSONObject(read(k)) }.getOrNull()
+            ?.optJSONObject("result")?.optInt("message_id")
+    } catch (_: Exception) { null }
+}
+
+fun editPhoto(c: Context, id: Int, jpg: ByteArray): Boolean {
+    val b = "----b${System.nanoTime()}"
+    return try {
+        val k = conn("$API${Cfg.token(c)}/editMessageMedia")
+        k.requestMethod = "POST"; k.doOutput = true
+        k.setRequestProperty("Content-Type", "multipart/form-data; boundary=$b")
+        k.setChunkedStreamingMode(64 * 1024)
+        k.outputStream.use { o ->
+            o.write(("--$b\r\nContent-Disposition: form-data; name=\"chat_id\"\r\n\r\n" +
+                Cfg.chat(c) + "\r\n").toByteArray())
+            o.write(("--$b\r\nContent-Disposition: form-data; name=\"message_id\"\r\n\r\n" +
+                id + "\r\n").toByteArray())
+            o.write(("--$b\r\nContent-Disposition: form-data; name=\"media\"\r\n\r\n" +
+                "{\"type\":\"photo\",\"media\":\"attach://p\"}\r\n").toByteArray())
+            o.write(("--$b\r\nContent-Disposition: form-data; name=\"p\"; filename=\"m.jpg\"\r\n" +
+                "Content-Type: image/jpeg\r\n\r\n").toByteArray())
+            o.write(jpg)
+            o.write("\r\n--$b--\r\n".toByteArray())
+        }
+        val code = k.responseCode
+        read(k)
+        code in 200..299
+    } catch (_: Exception) { false }
+}
+
     fun lastChat(c: Context): Long? {
         val j = call(c, "getUpdates", "limit=1&offset=-1&allowed_updates=$UPD") ?: return null
         val arr = j.optJSONArray("result") ?: return null
