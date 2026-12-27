@@ -24,7 +24,8 @@ jobs:
           gradle assembleDebug --no-daemon 2>&1 | tee build.log
       - name: Tampilkan error
         if: failure()
-        run: grep -E "^e: |Unresolved|Type mismatch|Conflicting|error:|FAILURE" build.log | head -60 || true
+        run: |
+          grep -E '^e: |Unresolved|Type mismatch|Conflicting|error:|FAILURE' build.log | head -60 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
