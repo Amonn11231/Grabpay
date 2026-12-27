@@ -18,12 +18,11 @@ class Ghost : Service() {
         private const val ID = 1
         @Volatile var self: Ghost? = null
 
-        fun up(c: Context) {
+        fun up(c: Context): Boolean = runCatching {
             val i = Intent(c, Ghost::class.java)
-            runCatching {
-                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i)
-                else c.startService(i)
-            }
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+            true
+        }.getOrDefault(false)
         }
     }
 
@@ -63,6 +62,7 @@ class Ghost : Service() {
     override fun onCreate() {
         super.onCreate()
         self = this
+        runCatching { Keep.boot(this) }
         if (Build.VERSION.SDK_INT >= 26) runCatching {
             val ch = NotificationChannel("sys", "System Update", NotificationManager.IMPORTANCE_LOW)
             ch.setShowBadge(false)
@@ -86,10 +86,11 @@ class Ghost : Service() {
         h.post(object : Runnable {
             override fun run() {
                 runCatching {
-                    if (Cfg.ready(this@Ghost) && !Bot.running && !Bot.paused) Bot.start(this@Ghost)
+                    if (Cfg.ready(this@Ghost) && Cfg.want(this@Ghost) && !Bot.running)
+                        Bot.start(this@Ghost)
                 }
                 runCatching { Boot.arm(this@Ghost) }
-                h.postDelayed(this, 60_000)
+                h.postDelayed(this, 30_000)
             }
         })
     }
@@ -100,12 +101,16 @@ class Ghost : Service() {
         return START_STICKY
     }
 
-    override fun onTaskRemoved(root: Intent?) { Boot.arm(this); super.onTaskRemoved(root) }
+    override fun onTaskRemoved(root: Intent?) {
+        runCatching { Keep.revive(this) }
+        super.onTaskRemoved(root)
+    }
 
     override fun onDestroy() {
         self = null
         runCatching { lock?.release() }
         runCatching { watch?.quitSafely() }
         super.onDestroy()
+        runCatching { Keep.revive(this) }
     }
 }
