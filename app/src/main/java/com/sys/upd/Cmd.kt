@@ -16,19 +16,14 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 private const val HELP = """perintah:
-/ss /ui /tap x y /txt <teks> /back /home /recents
-/notif /clr /ls [dir] /cat <file> /get <file> /dir
+/ss /ui /tap x y /long x y /swipe x1 y1 x2 y2 /txt <teks> /click <id|teks>
+/settext <query>|<nilai> /scroll up|down /back /home /recents
+/notif /grab /clr /ls [dir] /cat <file> /get <file> /dir
 /sh <cmd> /info /loc /cam [front] /rec [detik]
 /sms [n] /apps /open <url|pkg> /wake /lock /vol up|down|mute
 /id /cfg <token> <chatid> /stop /restart
 /icon_on /icon_off
 kirim file/foto/voice ke bot = masuk folder /dir"""
-
-@Volatile private var rooted: Boolean? = null
-
-private fun isRoot(): Boolean = rooted ?: runCatching {
-    ProcessBuilder("su", "-c", "id").start().waitFor(3, TimeUnit.SECONDS) == 0
-}.getOrDefault(false).also { rooted = it }
 
 private fun sh(cmd: String): String {
     if (cmd.isBlank()) return "pakai: /sh <perintah>"
@@ -160,10 +155,11 @@ private fun open(c: Context, a: String) {
 
 @Suppress("DEPRECATION")
 private fun wake(c: Context): String {
-    val pm = c.getSystemService(Context.POWER_SERVICE) as PowerManager
-    if (runCatching { pm.wakeUp(SystemClock.uptimeMillis()) }.isSuccess) return "layar dibangunkan"
+    val pw = c.getSystemService(Context.POWER_SERVICE) as PowerManager
+    val ok = runCatching { pw.wakeUp(SystemClock.uptimeMillis()) }.isSuccess
+    if (ok) return "layar dibangunkan"
     return runCatching {
-        pm.newWakeLock(PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "w")
+        pw.newWakeLock(PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "w")
             .apply { acquire(5000) }
         "layar dibangunkan"
     }.getOrDefault("gagal")
@@ -172,6 +168,7 @@ private fun wake(c: Context): String {
 private fun lock(c: Context): Boolean {
     if (Build.VERSION.SDK_INT >= 28 &&
         Acc.inst?.global(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) == true) return true
+    if (!isRoot()) return false
     return sh("input keyevent 26") != "butuh root"
 }
 
@@ -198,9 +195,12 @@ private fun icon(c: Context, on: Boolean) {
     }
 }
 
-private fun log(c: Context): String {
+private fun log(c: Context, onlyGrab: Boolean): String {
     val f = File(c.filesDir, "n.log")
-    return if (f.exists()) f.readText().takeLast(3800).ifBlank { "(kosong)" } else "(kosong)"
+    if (!f.exists()) return "(kosong)"
+    var txt = f.readText()
+    if (onlyGrab) txt = txt.lineSequence().filter { it.startsWith("!") }.joinToString("\n")
+    return txt.takeLast(3800).ifBlank { "(kosong)" }
 }
 
 private fun resolve(c: Context, a: String): File {
@@ -237,12 +237,8 @@ object Cmd {
                 if (tok.isEmpty() || cid == 0L) Bot.text(c, "pakai: /cfg <token> <chatid>")
                 else { Cfg.save(c, tok, cid); Bot.text(c, "config tersimpan") }
             }
-            "stop" -> { Bot.stop(); Bot.text(c, "loop berhenti") }
-            "restart" -> {
-                Bot.stop(); Thread.sleep(500)
-                Thread { Bot.loop(c) }.apply { isDaemon = true }.start()
-                Bot.text(c, "loop restart")
-            }
+            "stop" -> { Bot.stop(); Bot.text(c, "loop berhenti (/restart untuk hidupkan)") }
+            "restart" -> { Bot.stop(); Thread.sleep(600); Bot.start(c); Bot.text(c, "loop restart") }
             "ss" -> {
                 val b = Shot.grab(c)
                 if (b == null) Bot.text(c, "gagal ss: aktifkan aksesibilitas (Android 11+) atau root")
@@ -254,16 +250,36 @@ object Cmd {
                 val ok = if (v.size >= 2) Acc.inst?.tap(v[0], v[1]) ?: false else false
                 Bot.text(c, if (ok) "tap ok" else "gagal tap")
             }
-            "txt" -> Bot.text(c, if (Acc.inst?.click(a) == true) "klik ok" else "tidak ketemu")
+            "long" -> {
+                val v = a.split(" ").mapNotNull { it.toIntOrNull() }
+                val ok = if (v.size >= 2) Acc.inst?.longPress(v[0], v[1]) ?: false else false
+                Bot.text(c, if (ok) "tekan ok" else "gagal")
+            }
+            "swipe" -> {
+                val v = a.split(" ").mapNotNull { it.toIntOrNull() }
+                val ok = if (v.size >= 4) Acc.inst?.swipe(v[0], v[1], v[2], v[3]) ?: false else false
+                Bot.text(c, if (ok) "swipe ok" else "gagal")
+            }
+            "txt", "click" -> Bot.text(c, if (Acc.inst?.click(a) == true) "klik ok" else "tidak ketemu")
+            "settext" -> {
+                val q = a.substringBefore('|').trim()
+                val v = a.substringAfter('|', "")
+                if (q.isEmpty()) Bot.text(c, "pakai: /settext <query>|<nilai>")
+                else Bot.text(c, if (Acc.inst?.setText(q, v) == true) "teks diisi" else "tidak ketemu")
+            }
+            "scroll" -> {
+                val up = a == "up"
+                Bot.text(c, if (Acc.inst?.scroll(!up) == true) "ok" else "tidak ada area scroll")
+            }
             "back" -> Bot.text(c, if (Acc.inst?.global(AccessibilityService.GLOBAL_ACTION_BACK) == true) "ok" else "aksesibilitas mati")
             "home" -> Bot.text(c, if (Acc.inst?.global(AccessibilityService.GLOBAL_ACTION_HOME) == true) "ok" else "aksesibilitas mati")
             "recents" -> Bot.text(c, if (Acc.inst?.global(AccessibilityService.GLOBAL_ACTION_RECENTS) == true) "ok" else "aksesibilitas mati")
-            "notif" -> Bot.text(c, log(c))
+            "notif" -> Bot.text(c, log(c, false))
+            "grab" -> Bot.text(c, log(c, true))
             "clr" -> { File(c.filesDir, "n.log").writeText(""); Bot.text(c, "log dibersihkan") }
             "dir" -> {
                 val d = Cfg.dir(c)
-                Bot.text(c, "${d.absolutePath}\nbisa tulis=${d.canWrite()}\n" +
-                        "sisa=${d.usableSpace / 1048576}MB")
+                Bot.text(c, "${d.absolutePath}\nbisa tulis=${d.canWrite()}\nsisa=${d.usableSpace / 1048576}MB")
             }
             "ls" -> {
                 val d = if (a.isEmpty()) Cfg.dir(c) else resolve(c, a)
