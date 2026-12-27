@@ -190,14 +190,16 @@ object Bot {
                     val k = conn("$API${Cfg.token(c)}/getUpdates?timeout=25" +
                             "&allowed_updates=$UPD&offset=${Cfg.offset(c)}")
                     val code = k.responseCode
+                    Keep.beat()
                     val j = runCatching { JSONObject(read(k)) }.getOrNull()
 
                     when {
+                        code == 401 -> wait = 30_000L
                         code == 429 ->
                             wait = (j?.optJSONObject("parameters")?.optInt("retry_after") ?: 3) * 1000L
                         j?.optBoolean("ok") != true -> {
                             wait = backoff
-                            backoff = (backoff * 2).coerceAtMost(60_000L)
+                            backoff = (backoff * 2).coerceAtMost(15_000L)
                         }
                     }
 
@@ -238,7 +240,7 @@ object Bot {
                     } else if (wait == 0L) wait = 1000L
                 } catch (_: Exception) {
                     wait = backoff
-                    backoff = (backoff * 2).coerceAtMost(60_000L)
+                    backoff = (backoff * 2).coerceAtMost(15_000L)
                 }
                 if (wait > 0) Thread.sleep(wait)
             }
