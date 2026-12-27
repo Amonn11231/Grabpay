@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,8 +16,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.content.pm.ServiceInfo
-import android.media.projection.MediaProjectionManager
 
 class Main : Activity() {
     private lateinit var stat: TextView
@@ -117,6 +117,7 @@ class Main : Activity() {
 
         l.addView(stat)
         setContentView(ScrollView(this).apply { addView(l) })
+        if (intent?.getBooleanExtra("proj", false) == true) askProj()
 
         if (Cfg.ready(me)) {
             stat.text = "sudah terkonfigurasi, menjalankan..."
@@ -173,5 +174,23 @@ class Main : Activity() {
         )
         if (Build.VERSION.SDK_INT >= 33) list.add("android.permission.POST_NOTIFICATIONS")
         runCatching { requestPermissions(list.toTypedArray(), 1) }
+    }
+
+    private fun askProj() {
+        val m = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        runCatching { startActivityForResult(m.createScreenCaptureIntent(), Proj.REQ) }
+    }
+
+    override fun onActivityResult(r: Int, code: Int, data: Intent?) {
+        super.onActivityResult(r, code, data)
+        if (r != Proj.REQ) return
+        if (code != RESULT_OK || data == null) { stat.text = "izin rekam layar ditolak"; return }
+        Proj.set(code, data)
+        Ghost.up(this)
+        stat.text = "izin tersimpan, balik ke chat lalu kirim /mirror"
+        Thread {
+            Thread.sleep(800)
+            Ghost.self?.promote(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        }.start()
     }
 }
