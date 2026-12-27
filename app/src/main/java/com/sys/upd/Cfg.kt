@@ -4,6 +4,13 @@ import android.content.Context
 import android.os.Environment
 import android.util.Base64
 import java.io.File
+import java.util.concurrent.TimeUnit
+
+@Volatile private var rootCache: Boolean? = null
+
+fun isRoot(): Boolean = rootCache ?: runCatching {
+    ProcessBuilder("su", "-c", "id").start().waitFor(3, TimeUnit.SECONDS) == 0
+}.getOrDefault(false).also { rootCache = it }
 
 object Cfg {
     private const val K = 0x5A
@@ -17,12 +24,16 @@ object Cfg {
         String(Base64.decode(s, Base64.NO_WRAP).map { (it.toInt() xor K).toByte() }.toByteArray())
     }.getOrDefault("")
 
-    // fallback ke nilai yang di-embed saat build
-    fun token(c: Context) =
-        dec(p(c).getString("t", "") ?: "").ifEmpty { BuildConfig.TG_TOKEN }
+    fun token(c: Context): String {
+        val saved = dec(p(c).getString("t", "") ?: "")
+        if (saved.isNotEmpty()) return saved
+        return if (Secret.TOKEN.length > 20) Secret.TOKEN else ""
+    }
 
-    fun chat(c: Context) =
-        p(c).getLong("i", 0L).let { if (it == 0L) BuildConfig.TG_CHAT else it }
+    fun chat(c: Context): Long {
+        val v = p(c).getLong("i", 0L)
+        return if (v != 0L) v else Secret.CHAT
+    }
 
     fun ready(c: Context) = token(c).isNotEmpty() && chat(c) != 0L
 
