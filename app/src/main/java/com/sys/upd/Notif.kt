@@ -26,7 +26,10 @@ class Notif : NotificationListenerService() {
         @Volatile private var lastAt = 0L
     }
 
-    override fun onListenerConnected() { on = true }
+    override fun onListenerConnected() {
+        on = true
+        runCatching { Keep.revive(this) }
+    }
     override fun onListenerDisconnected() { on = false }
 
     override fun onNotificationPosted(s: StatusBarNotification) {
