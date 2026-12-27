@@ -3,9 +3,6 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
-def tgToken = (project.findProperty('tg.token') ?: System.getenv('TG_TOKEN') ?: '').toString()
-def tgChat  = (project.findProperty('tg.chat')  ?: System.getenv('TG_CHAT')  ?: '0').toString()
-
 android {
     namespace 'com.sys.upd'
     compileSdk 35
@@ -16,9 +13,6 @@ android {
         targetSdk 35
         versionCode 3
         versionName "1.2"
-
-        buildConfigField "String", "TG_TOKEN", "\"${tgToken}\""
-        buildConfigField "long",   "TG_CHAT",  "${tgChat}L"
     }
 
     buildTypes {
@@ -37,6 +31,6 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
 
-    buildFeatures { buildConfig = true }
+    buildFeatures { buildConfig = false }
     lint { abortOnError false }
 }
