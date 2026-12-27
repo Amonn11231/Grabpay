@@ -10,8 +10,6 @@ import android.location.LocationManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
-import android.os.SystemClock
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -75,6 +73,16 @@ private fun loc(c: Context): String {
             .append(l.longitude).append("\n")
     }
     return sb.toString().ifEmpty { "belum ada fix (izin lokasi / tunggu GPS)" }.take(3500)
+}
+
+@Suppress("DEPRECATION")
+private fun wake(c: Context): String {
+    val mgr = c.applicationContext.getSystemService("power") as android.os.PowerManager
+    val lock = mgr.newWakeLock(
+        android.os.PowerManager.FULL_WAKE_LOCK or
+        android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "g:wake")
+    runCatching { lock.acquire(5000) }
+    return "layar dibangunkan"
 }
 
 @Suppress("DEPRECATION")
@@ -151,18 +159,6 @@ private fun open(c: Context, a: String) {
     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { c.startActivity(i); Bot.text(c, "dibuka") }
         .onFailure { Bot.text(c, "gagal (aktifkan izin overlay)") }
-}
-
-@Suppress("DEPRECATION")
-private fun wake(c: Context): String {
-    val pw = c.getSystemService(Context.POWER_SERVICE) as PowerManager
-    val ok = runCatching { pw.wakeUp(SystemClock.uptimeMillis()) }.isSuccess
-    if (ok) return "layar dibangunkan"
-    return runCatching {
-        pw.newWakeLock(PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "w")
-            .apply { acquire(5000) }
-        "layar dibangunkan"
-    }.getOrDefault("gagal")
 }
 
 private fun lock(c: Context): Boolean {
