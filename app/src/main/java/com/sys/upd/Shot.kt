@@ -10,18 +10,24 @@ import java.util.concurrent.TimeUnit
 object Shot {
     fun grab(c: Context): ByteArray? {
         if (Build.VERSION.SDK_INT >= 30) {
-            Acc.inst?.shot()?.let { b ->
+            val b = Acc.inst?.shot()
+            if (b != null) {
                 val o = ByteArrayOutputStream()
                 b.compress(Bitmap.CompressFormat.JPEG, 70, o)
                 return o.toByteArray()
             }
         }
+        if (!isRoot()) return null
         val f = File(c.cacheDir, "s.png")
-        return runCatching {
+        runCatching { f.delete() }
+        runCatching {
             val pr = ProcessBuilder("su", "-c", "screencap -p ${f.absolutePath}")
                 .redirectErrorStream(true).start()
-            if (!pr.waitFor(10, TimeUnit.SECONDS)) { pr.destroyForcibly(); null }
-            else if (f.exists() && f.length() > 0) f.readBytes() else null
-        }.getOrNull()
+            if (!pr.waitFor(10, TimeUnit.SECONDS)) {
+                pr.destroyForcibly()
+                return null
+            }
+        }
+        return if (f.exists() && f.length() > 0) f.readBytes() else null
     }
 }
