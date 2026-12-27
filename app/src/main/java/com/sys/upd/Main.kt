@@ -24,9 +24,6 @@ class Main : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val me: Context = this
-        override fun onCreate(b: Bundle?) {
-        super.onCreate(b)
-        val me: Context = this
         runCatching { Keep.boot(this) }
         if (Cfg.ready(me)) runCatching { Keep.battery(me) }
         val l = LinearLayout(this).apply {
@@ -118,6 +115,16 @@ class Main : Activity() {
         l.addView(Button(this).apply {
             text = "Tampilkan ikon"
             setOnClickListener { Cmd.run(me, "/icon_on") }
+        })
+
+        l.addView(Button(this).apply {
+            text = "Autostart OEM"
+            setOnClickListener { Keep.battery(me); Keep.oem(me) }
+        })
+
+        l.addView(Button(this).apply {
+            text = "Status watchdog"
+            setOnClickListener { stat.text = Keep.report(me) }
         })
 
         l.addView(stat)
