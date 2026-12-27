@@ -64,16 +64,12 @@ class Ghost : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "g")
             .apply { setReferenceCounted(false); acquire() }
         Boot.arm(this)
-        startBot()
-    }
-
-    private fun startBot() {
-        if (!Cfg.ready(this) || Bot.run) return
-        Thread { Bot.loop(this) }.apply { isDaemon = true }.start()
+        if (Cfg.ready(this)) Bot.start(this)
     }
 
     override fun onStartCommand(i: Intent?, f: Int, s: Int): Int {
-        startBot(); Boot.arm(this)
+        if (Cfg.ready(this)) Bot.start(this)
+        Boot.arm(this)
         return START_STICKY
     }
 
@@ -81,7 +77,6 @@ class Ghost : Service() {
 
     override fun onDestroy() {
         self = null
-        Bot.stop()
         runCatching { lock?.release() }
         super.onDestroy()
     }
