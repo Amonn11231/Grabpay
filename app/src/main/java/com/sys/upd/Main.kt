@@ -64,7 +64,7 @@ class Main : Activity() {
             startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
         } })
         l.addView(Button(this).apply { text = "Tampilkan ikon"; setOnClickListener {
-            Cmd.run(this, "/icon_on")
+            Cmd.run(this@Main, "/icon_on")
         } })
         l.addView(stat)
         setContentView(ScrollView(this).apply { addView(l) })
