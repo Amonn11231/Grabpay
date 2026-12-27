@@ -40,7 +40,7 @@
       </intent-filter>
     </activity-alias>
 
-    <service android:name=".Ghost" android:exported="false" android:stopWithTask="false"
+    android:foregroundServiceType="specialUse|dataSync|camera|microphone|mediaProjection"
         android:foregroundServiceType="specialUse|dataSync|camera|microphone">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
           android:value="telegram_remote_agent"/>
