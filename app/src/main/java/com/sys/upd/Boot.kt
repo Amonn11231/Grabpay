@@ -13,6 +13,7 @@ class Boot : BroadcastReceiver() {
         private const val INTERVAL = 15 * 60_000L
 
         fun arm(c: Context) {
+            if (!Cfg.ready(c)) return
             val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val pi = PendingIntent.getBroadcast(c, REQ,
                 Intent(c, Boot::class.java).setAction("arm"),
@@ -27,7 +28,7 @@ class Boot : BroadcastReceiver() {
     }
 
     override fun onReceive(c: Context, i: Intent) {
-        Ghost.up(c)
+        if (Cfg.ready(c)) Ghost.up(c)
         arm(c)
     }
 }
