@@ -13,11 +13,14 @@ import android.os.PowerManager
 
 class Ghost : Service() {
     companion object {
+        private const val ID = 1
         @Volatile var self: Ghost? = null
+
         fun up(c: Context) {
             val i = Intent(c, Ghost::class.java)
             runCatching {
-                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i)
+                else c.startService(i)
             }
         }
     }
@@ -40,15 +43,13 @@ class Ghost : Service() {
         else -> 0
     }
 
-    private fun start(t: Int) {
-        if (Build.VERSION.SDK_INT >= 29) startForeground(1, notif(), t) else startForeground(1, notif())
+    private fun push(t: Int) {
+        if (Build.VERSION.SDK_INT >= 29) startForeground(ID, notif(), t)
+        else startForeground(ID, notif())
     }
 
-    fun promote(t: Int) {
-        if (Build.VERSION.SDK_INT >= 29) runCatching { startForeground(2, notif(), t) }
-    }
-
-    fun demote() = runCatching { start(baseType()) }
+    fun promote(t: Int) = runCatching { push(baseType() or t) }
+    fun demote() = runCatching { push(baseType()) }
 
     override fun onCreate() {
         super.onCreate()
@@ -58,7 +59,7 @@ class Ghost : Service() {
             ch.setShowBadge(false)
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
         }
-        start(baseType())
+        push(baseType())
         lock = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "g")
             .apply { setReferenceCounted(false); acquire() }
@@ -80,6 +81,7 @@ class Ghost : Service() {
 
     override fun onDestroy() {
         self = null
+        Bot.stop()
         runCatching { lock?.release() }
         super.onDestroy()
     }
