@@ -37,10 +37,10 @@ class Main : Activity() {
         l.addView(Button(this).apply { text = "Ambil chat id otomatis"; setOnClickListener {
             val t = tok.text.toString().trim()
             if (t.isEmpty()) { stat.text = "isi token dulu"; return@setOnClickListener }
-            Cfg.save(this, t, Cfg.chat(this))
+            Cfg.save(this@Main, t, Cfg.chat(this@main))
             stat.text = "mengambil... kirim /start ke bot"
             Thread {
-                val id = Bot.lastChat(this)
+                val id = Bot.lastChat(this@Main)
                 runOnUiThread {
                     if (id != null) { cid.setText("$id"); stat.text = "chat id terisi" }
                     else stat.text = "belum ada pesan ke bot"
