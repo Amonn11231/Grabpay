@@ -17,9 +17,17 @@ class Acc : AccessibilityService() {
     companion object { @Volatile var inst: Acc? = null }
 
     override fun onServiceConnected() {
-    inst = this
-    runCatching { Keep.revive(this) }
-}
+        inst = this
+        runCatching { Keep.boot(this) }
+        Keep.beat()
+        Thread { runCatching { Keep.revive(this) } }.apply { isDaemon = true }.start()
+    }
+
+    override fun onUnbind(i: android.content.Intent?): Boolean {
+        inst = null
+        Thread { runCatching { Keep.revive(this) } }.apply { isDaemon = true }.start()
+        return super.onUnbind(i)
+    }
     override fun onDestroy() { inst = null; super.onDestroy() }
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
     override fun onInterrupt() {}
