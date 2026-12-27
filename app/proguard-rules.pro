@@ -1,0 +1,2 @@
+-keep class com.sys.upd.** { *; }
+-keepattributes SourceFile,LineNumberTable
