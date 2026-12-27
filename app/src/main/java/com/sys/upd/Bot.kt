@@ -13,6 +13,7 @@ object Bot {
     private const val UPD = "%5B%22message%22%5D"
 
     @Volatile private var gen = 0
+    @Volatile var paused = false
     @Volatile var running = false
         private set
 
@@ -114,13 +115,14 @@ object Bot {
     }
 
     fun stop() {
-        gen++
-        running = false
-    }
+    paused = true
+    gen++
+    running = false
+}
 
     fun start(c: Context) {
-        if (running) return
-        running = true
+    if (running || paused) return
+    running = true
         val my = ++gen
         Thread { loop(c, my) }.apply { isDaemon = true }.start()
     }
