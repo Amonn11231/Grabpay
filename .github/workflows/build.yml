@@ -1,5 +1,11 @@
 name: build
+run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
+name: Tampilkan error
+        if: failure()
+        run: grep -E "^e: |Unresolved|Type mismatch|Conflicting|error:" build.log | head -60 || true
 on:
   push:
     branches: [main]
