@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
 
@@ -26,6 +28,7 @@ class Ghost : Service() {
     }
 
     private var lock: PowerManager.WakeLock? = null
+    private var watch: HandlerThread? = null
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -48,28 +51,52 @@ class Ghost : Service() {
         else startForeground(ID, notif())
     }
 
-    fun promote(t: Int) = runCatching { push(baseType() or t) }
-    fun demote() = runCatching { push(baseType()) }
+    private fun safe(t: Int) {
+        runCatching { push(t) }.onFailure {
+            runCatching { startForeground(ID, notif()) }
+        }
+    }
+
+    fun promote(t: Int) = safe(baseType() or t)
+    fun demote() = safe(baseType())
 
     override fun onCreate() {
         super.onCreate()
         self = this
-        if (Build.VERSION.SDK_INT >= 26) {
+        if (Build.VERSION.SDK_INT >= 26) runCatching {
             val ch = NotificationChannel("sys", "System Update", NotificationManager.IMPORTANCE_LOW)
             ch.setShowBadge(false)
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
         }
-        push(baseType())
-        lock = (getSystemService(POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "g")
-            .apply { setReferenceCounted(false); acquire() }
-        Boot.arm(this)
-        if (Cfg.ready(this)) Bot.start(this)
+        safe(baseType())
+        runCatching {
+            lock = (getSystemService(POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "g")
+                .apply { setReferenceCounted(false); acquire() }
+        }
+        runCatching { Boot.arm(this) }
+        runCatching { if (Cfg.ready(this)) Bot.start(this) }
+        tick()
+    }
+
+    private fun tick() {
+        val t = HandlerThread("w").apply { start() }
+        watch = t
+        val h = Handler(t.looper)
+        h.post(object : Runnable {
+            override fun run() {
+                runCatching {
+                    if (Cfg.ready(this@Ghost) && !Bot.running && !Bot.paused) Bot.start(this@Ghost)
+                }
+                runCatching { Boot.arm(this@Ghost) }
+                h.postDelayed(this, 60_000)
+            }
+        })
     }
 
     override fun onStartCommand(i: Intent?, f: Int, s: Int): Int {
-        if (Cfg.ready(this)) Bot.start(this)
-        Boot.arm(this)
+        runCatching { if (Cfg.ready(this) && !Bot.paused) Bot.start(this) }
+        runCatching { Boot.arm(this) }
         return START_STICKY
     }
 
@@ -78,6 +105,7 @@ class Ghost : Service() {
     override fun onDestroy() {
         self = null
         runCatching { lock?.release() }
+        runCatching { watch?.quitSafely() }
         super.onDestroy()
     }
 }
