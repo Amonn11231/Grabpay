@@ -23,7 +23,6 @@ class Ghost : Service() {
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
             true
         }.getOrDefault(false)
-        }
     }
 
     private var lock: PowerManager.WakeLock? = null
@@ -96,7 +95,7 @@ class Ghost : Service() {
     }
 
     override fun onStartCommand(i: Intent?, f: Int, s: Int): Int {
-        runCatching { if (Cfg.ready(this) && !Bot.paused) Bot.start(this) }
+        runCatching { if (Cfg.ready(this) && Cfg.want(this)) Bot.start(this) }
         runCatching { Boot.arm(this) }
         return START_STICKY
     }
