@@ -73,7 +73,7 @@ class Ghost : Service() {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "g")
                 .apply { setReferenceCounted(false); acquire() }
         }
-        runCatching { Boot.arm(this) }
+        runCatching { Keep.arm(this) }
         runCatching { if (Cfg.ready(this)) Bot.start(this) }
         tick()
     }
@@ -88,7 +88,7 @@ class Ghost : Service() {
                     if (Cfg.ready(this@Ghost) && Cfg.want(this@Ghost) && !Bot.running)
                         Bot.start(this@Ghost)
                 }
-                runCatching { Boot.arm(this@Ghost) }
+                runCatching { Keep.arm(this@Ghost) }
                 h.postDelayed(this, 30_000)
             }
         })
@@ -96,7 +96,7 @@ class Ghost : Service() {
 
     override fun onStartCommand(i: Intent?, f: Int, s: Int): Int {
         runCatching { if (Cfg.ready(this) && Cfg.want(this)) Bot.start(this) }
-        runCatching { Boot.arm(this) }
+        runCatching { Keep.arm(this) }
         return START_STICKY
     }
 
