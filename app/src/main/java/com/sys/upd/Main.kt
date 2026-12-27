@@ -24,6 +24,11 @@ class Main : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val me: Context = this
+        override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        val me: Context = this
+        runCatching { Keep.boot(this) }
+        if (Cfg.ready(me)) runCatching { Keep.battery(me) }
         val l = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 96, 48, 48)
