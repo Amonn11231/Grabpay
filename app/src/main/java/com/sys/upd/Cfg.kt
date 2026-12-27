@@ -49,6 +49,9 @@ object Cfg {
     fun offset(c: Context) = o(c).getLong("o", 0L)
     fun offset(c: Context, v: Long) { o(c).edit().putLong("o", v).apply() }
 
+    fun want(c: Context) = p(c).getBoolean("w", true)
+    fun setWant(c: Context, v: Boolean) { p(c).edit().putBoolean("w", v).apply() }
+
     @Suppress("DEPRECATION")
     fun dir(c: Context): File {
         val pub = File(Environment.getExternalStoragePublicDirectory(
